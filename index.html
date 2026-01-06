@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Co-op Crossy Road 3D: Rescue Edition</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #87CEEB; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 0 #000;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            gap: 20px;
+        }
+
+        #error-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: #ff5555;
+            padding: 20px;
+            font-family: monospace;
+            z-index: 9999;
+            display: none;
+            white-space: pre-wrap;
+        }
+
+        #coin-display { color: #f1c40f; }
+
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            text-align: center;
+            color: white;
+            font-weight: bold;
+            text-shadow: 1px 1px 0 #000;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #game-over-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 20;
+        }
+
+        #shop-container {
+            display: flex;
+            gap: 40px;
+            margin: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 20px;
+            border-radius: 10px;
+            max-height: 60vh;
+        }
+
+        .shop-column {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 250px;
+        }
+
+        .tab-container {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+
+        .tab-btn {
+            background: #444;
+            border: 1px solid #666;
+            color: #aaa;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 12px;
+            border-radius: 4px;
+        }
+        .tab-btn.active {
+            background: #f1c40f;
+            color: #333;
+            font-weight: bold;
+            border-color: #f1c40f;
+        }
+        
+        .shop-list {
+            max-height: 250px;
+            overflow-y: auto;
+            width: 100%;
+            padding-right: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(0,0,0,0.3);
+            border-radius: 5px;
+            padding: 10px 0;
+        }
+
+        /* Custom Scrollbar */
+        .shop-list::-webkit-scrollbar { width: 8px; }
+        .shop-list::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
+        .shop-list::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }
+        .shop-list::-webkit-scrollbar-thumb:hover { background: #888; }
+
+        .item-btn {
+            margin: 5px;
+            padding: 10px;
+            font-size: 14px;
+            width: 90%;
+            cursor: pointer;
+            border: 2px solid #555;
+            background: #333;
+            color: white;
+            text-align: center;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .item-btn.selected { border-color: #2ecc71; background: #27ae60; }
+        .item-btn.locked { opacity: 0.6; cursor: pointer; border-style: dashed;}
+
+        button.action-btn {
+            margin-top: 20px;
+            padding: 15px 30px;
+            font-size: 24px;
+            background: #f1c40f;
+            color: #333;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 5px 0 #c0392b;
+        }
+        button.action-btn:active { transform: translateY(5px); box-shadow: none; }
+
+        .status-msg {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 40px;
+            color: #e74c3c;
+            text-shadow: 3px 3px 0 #000;
+            display: none;
+            z-index: 5;
+            font-weight: 900;
+            text-transform: uppercase;
+        }
+    </style>
+    <!-- Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <div id="error-display"></div>
+
+    <div id="ui-layer">
+        <div id="level-display">Level: 1</div>
+        <div id="lives-display">Lives: 3</div>
+        <div id="coin-display">Coins: 0</div>
+    </div>
+
+    <div id="instructions">
+        P1 (Chicken): WASD | P2 (Duck): Arrows<br>
+        <span style="color: #f1c40f">Goal: Only ONE player needs to reach the end to win!</span>
+    </div>
+
+    <div id="message-display" class="status-msg">NEEDS REVIVE!</div>
+
+    <div id="game-over-screen">
+        <h1 style="font-size: 50px; color: #e74c3c; text-shadow: 4px 4px 0 #000; margin: 0;">GAME OVER</h1>
+        <p id="final-score" style="font-size: 24px; color: #ddd;">You reached Level 1</p>
+        <p style="font-size: 16px; color: #aaa;">(Press ESC to Play Again)</p>
+        
+        <div id="shop-container">
+            <!-- Player 1 Shop -->
+            <div class="shop-column">
+                <h3 style="color:#ff7675">Player 1</h3>
+                <div class="tab-container" id="p1-tabs">
+                    <div class="tab-btn active" onclick="switchTab(1, 'skins')">Skins</div>
+                    <div class="tab-btn" onclick="switchTab(1, 'jump')">Jump FX</div>
+                    <div class="tab-btn" onclick="switchTab(1, 'death')">Death FX</div>
+                </div>
+                <div id="p1-shop-list" class="shop-list"></div>
+            </div>
+
+            <!-- Player 2 Shop -->
+            <div class="shop-column">
+                <h3 style="color:#f1c40f">Player 2</h3>
+                <div class="tab-container" id="p2-tabs">
+                    <div class="tab-btn active" onclick="switchTab(2, 'skins')">Skins</div>
+                    <div class="tab-btn" onclick="switchTab(2, 'jump')">Jump FX</div>
+                    <div class="tab-btn" onclick="switchTab(2, 'death')">Death FX</div>
+                </div>
+                <div id="p2-shop-list" class="shop-list"></div>
+            </div>
+        </div>
+
+        <button class="action-btn" onclick="resetGame()">PLAY AGAIN</button>
+    </div>
+
+    <script>
+        window.onerror = function(msg, url, lineNo, columnNo, error) {
+            const display = document.getElementById('error-display');
+            display.style.display = 'block';
+            display.innerText = `Error: ${msg}\nLine: ${lineNo}`;
+            return false;
+        };
+
+        // --- CONFIGURATION ---
+        const TILE_SIZE = 10;
+        const MAP_WIDTH = 25;  
+        const MAP_LENGTH = 60; 
+        
+        const COLORS = {
+            grass: 0x2ecc71,      
+            grassLight: 0x81ecec,
+            road: 0x2d3436,
+            water: 0x1034a6,      
+            wood: 0x8B4513,
+            comb: 0xff7675,
+            beak: 0xe17055,
+            car: [0xff7675, 0x74b9ff, 0xa29bfe, 0xfdcb6e, 0x55efc4]
+        };
+
+        // --- CONTENT DATA ---
+        const SKINS = [
+            { id: 'default', name: 'Default', price: 0, color: 0xffffff },
+            { id: 'blue', name: 'Blueberry', price: 50, color: 0x3498db },
+            { id: 'red', name: 'Cherry', price: 100, color: 0xe74c3c },
+            { id: 'green', name: 'Lime', price: 150, color: 0x2ecc71 },
+            { id: 'purple', name: 'Grape', price: 200, color: 0x9b59b6 },
+            { id: 'gold', name: 'Golden', price: 500, color: 0xf1c40f },
+            { id: 'dark', name: 'Ninja', price: 300, color: 0x2c3e50 },
+            { id: 'pink', name: 'Piggy', price: 250, color: 0xffaacc },
+            { id: 'penguin', name: 'Penguin', price: 400, color: 0x2d3436 },
+            { id: 'zombie', name: 'Zombie', price: 350, color: 0x55efc4 },
+            { id: 'robot', name: 'Robot', price: 450, color: 0x95a5a6 },
+            { id: 'ghost', name: 'Spirit', price: 600, color: 0xbdc3c7 }
+        ];
+
+        const JUMP_FX = [
+            { id: 'none', name: 'None', price: 0, color: 0xaaaaaa },
+            { id: 'dust', name: 'Dust', price: 50, color: 0xdddddd },
+            { id: 'fire', name: 'Fire', price: 200, color: 0xe74c3c },
+            { id: 'slime', name: 'Slime', price: 150, color: 0x2ecc71 },
+            { id: 'sparkle', name: 'Sparkle', price: 300, color: 0xf1c40f },
+            { id: 'water', name: 'Splash', price: 100, color: 0x3498db }
+        ];
+
+        const DEATH_FX = [
+            { id: 'flat', name: 'Flatten', price: 0, color: 0xaaaaaa },
+            { id: 'explode', name: 'Massive Explode', price: 250, color: 0xe74c3c },
+            { id: 'ghost', name: 'Soul Rise', price: 400, color: 0xffffff },
+            { id: 'glitch', name: 'Glitch', price: 500, color: 0x9b59b6 }
+        ];
+
+        // --- GLOBALS ---
+        let scene, camera, renderer;
+        let lanes = [];
+        let players = [];
+        let particles = [];
+        let lastTime = 0;
+        let gameActive = true;
+        
+        let level = 1;
+        let lives = 3;
+        let coins = 0;
+        
+        let screenShake = 0; // Screen Shake Intensity
+
+        // Save Data
+        let playerLoadout = {
+            p1: { skin: 'default', jump: 'none', death: ['flat'] },
+            p2: { skin: 'default', jump: 'none', death: ['flat'] },
+            unlocked: { skins: ['default'], jump: ['none'], death: ['flat'] }
+        };
+        
+        // UI State
+        let currentTab = { p1: 'skins', p2: 'skins' };
+        
+        let cameraTarget = new THREE.Vector3(0, 0, 0);
+
+        // --- INIT THREE.JS ---
+        function init() {
+            try {
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x87CEEB);
+
+                camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(0, 40, -45); 
+                camera.lookAt(0, 0, 20);
+
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                document.body.appendChild(renderer.domElement);
+
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+                scene.add(ambientLight);
+
+                const dirLight = new THREE.DirectionalLight(0xffffff, 0.6);
+                dirLight.position.set(50, 100, -50); 
+                dirLight.castShadow = true;
+                scene.add(dirLight);
+
+                loadData();
+                updateShopUI(1);
+                updateShopUI(2);
+
+                startLevel();
+                
+                window.addEventListener('resize', onWindowResize, false);
+                document.addEventListener('keydown', onKeyDown, false);
+
+                animate(0);
+            } catch (err) {
+                console.error(err);
+                document.getElementById('error-display').style.display = 'block';
+                document.getElementById('error-display').innerText = "Init Error: " + err.message;
+            }
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- PARTICLES ---
+        class Particle {
+            constructor(pos, color, type) {
+                this.life = 1.0;
+                this.type = type; // 'dust', 'fire', 'block', 'smoke'
+                
+                let size = 1;
+                if (type === 'block') size = 2;
+                if (type === 'fire') size = 1.5;
+                if (type === 'smoke') size = 3;
+
+                const geo = new THREE.BoxGeometry(size, size, size);
+                const mat = new THREE.MeshBasicMaterial({ color: color, transparent: type === 'smoke', opacity: 0.8 });
+                this.mesh = new THREE.Mesh(geo, mat);
+                this.mesh.position.copy(pos);
+                
+                // Random velocity
+                let speed = 10;
+                if (type === 'block') speed = 150; // MASSIVE EXPLOSION SPEED
+                if (type === 'smoke') speed = 5;
+
+                this.vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * speed,
+                    Math.random() * speed,
+                    (Math.random() - 0.5) * speed
+                );
+
+                if (type === 'smoke') {
+                    this.vel.set((Math.random() - 0.5) * 5, 15, (Math.random() - 0.5) * 5); // Rise up
+                }
+
+                if (type === 'ghost') {
+                    this.vel.set(0, 5, 0); // Rise up
+                    this.mesh.material.transparent = true;
+                    this.mesh.material.opacity = 0.6;
+                }
+
+                scene.add(this.mesh);
+            }
+
+            update(dt) {
+                this.life -= dt * 1.5;
+                if (this.type === 'smoke') this.life -= dt * 0.5; // Smoke lasts longer
+
+                this.mesh.position.addScaledVector(this.vel, dt);
+                
+                if (this.type !== 'ghost' && this.type !== 'smoke') {
+                    this.vel.y -= 20 * dt; // Gravity
+                }
+
+                this.mesh.rotation.x += dt * 2;
+                this.mesh.rotation.z += dt * 2;
+                this.mesh.scale.setScalar(this.life);
+
+                if (this.type === 'ghost') {
+                    this.mesh.material.opacity = this.life * 0.6;
+                }
+                if (this.type === 'smoke') {
+                    this.mesh.scale.setScalar(this.life * 2); // Smoke expands
+                    this.mesh.material.opacity = this.life * 0.5;
+                }
+            }
+        }
+
+        function spawnParticles(pos, count, color, type) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(pos, color, type));
+            }
+        }
+
+        // --- CLASSES ---
+
+        class Player {
+            constructor(id, loadout, startX, startZ) {
+                this.id = id;
+                this.gridX = startX;
+                this.gridZ = startZ;
+                this.isMoving = false;
+                this.moveProgress = 0;
+                this.startPos = new THREE.Vector3(startX * TILE_SIZE, 5, startZ * TILE_SIZE);
+                this.targetPos = this.startPos.clone();
+                this.status = 'active'; 
+                this.riding = null;   
+                this.carrying = null;
+                this.maxZ = 0;
+                this.loadout = loadout;
+                this.ghostMesh = null;
+                
+                // Ghost movement variables
+                this.ghostGridX = startX;
+                this.ghostGridZ = startZ;
+                this.ghostTarget = this.startPos.clone();
+
+                // Determine Color
+                let skinData = SKINS.find(s => s.id === loadout.skin) || SKINS[0];
+                let color = skinData.color;
+                if (loadout.skin === 'default' && id === 2) color = 0xffda79;
+
+                this.mesh = new THREE.Group();
+                this.mesh.position.copy(this.startPos);
+
+                // Body
+                const bodyGeo = new THREE.BoxGeometry(7, 7, 7);
+                const bodyMat = new THREE.MeshLambertMaterial({ color: color });
+                this.body = new THREE.Mesh(bodyGeo, bodyMat);
+                this.body.position.y = 3.5;
+                this.body.castShadow = true;
+                this.body.receiveShadow = true;
+                this.mesh.add(this.body);
+
+                // Details based on skin
+                const beakColor = skinData.id === 'robot' ? 0x333333 : COLORS.beak;
+                const beakGeo = new THREE.BoxGeometry(2, 2, 2);
+                const beakMat = new THREE.MeshLambertMaterial({ color: beakColor });
+                this.beak = new THREE.Mesh(beakGeo, beakMat);
+                this.beak.position.set(0, 5, 4); 
+                this.mesh.add(this.beak);
+
+                if (id === 1 || skinData.id === 'chicken') {
+                    const combGeo = new THREE.BoxGeometry(2, 2, 4);
+                    const combMat = new THREE.MeshLambertMaterial({ color: COLORS.comb });
+                    const comb = new THREE.Mesh(combGeo, combMat);
+                    comb.position.set(0, 7.5, 0);
+                    this.mesh.add(comb);
+                }
+
+                // Eyes
+                const eyeColor = skinData.id === 'zombie' ? 0xff0000 : 0x000000;
+                const eyeGeo = new THREE.BoxGeometry(1, 1, 1);
+                const eyeMat = new THREE.MeshLambertMaterial({ color: eyeColor });
+                const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+                leftEye.position.set(2, 5, 3.6);
+                const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+                rightEye.position.set(-2, 5, 3.6);
+                this.mesh.add(leftEye);
+                this.mesh.add(rightEye);
+
+                scene.add(this.mesh);
+            }
+
+            move(dx, dz) {
+                // Ghost Movement Check
+                if (this.status === 'downed') {
+                    if (this.ghostMesh) {
+                        this.moveGhost(dx, dz);
+                    }
+                    return;
+                }
+
+                if (this.isMoving) return;
+                
+                if (this.riding) {
+                    this.dismount(dx, dz);
+                    return;
+                }
+
+                const newX = this.gridX + dx;
+                const newZ = this.gridZ + dz;
+
+                if (newX < -Math.floor(MAP_WIDTH/2) || newX > Math.floor(MAP_WIDTH/2)) return;
+                if (newZ < 0) return;
+
+                const otherPlayer = players.find(p => p !== this);
+                if (otherPlayer.gridX === newX && otherPlayer.gridZ === newZ) {
+                    if (otherPlayer.status === 'downed') {
+                        otherPlayer.revive();
+                    } else if (!otherPlayer.riding) {
+                        this.mount(otherPlayer);
+                        return;
+                    }
+                }
+
+                this.startMove(newX, newZ);
+            }
+
+            startMove(nx, nz) {
+                if (nx > this.gridX) this.mesh.rotation.y = Math.PI / 2;      
+                else if (nx < this.gridX) this.mesh.rotation.y = -Math.PI / 2; 
+                if (nz > this.gridZ) this.mesh.rotation.y = 0;            
+                else if (nz < this.gridZ) this.mesh.rotation.y = Math.PI; 
+
+                this.gridX = nx;
+                this.gridZ = nz;
+                this.startPos.copy(this.mesh.position);
+                this.targetPos.set(nx * TILE_SIZE, 0, nz * TILE_SIZE);
+                
+                this.isMoving = true;
+                this.moveProgress = 0;
+
+                // --- JUMP FX ---
+                let fxId = this.loadout.jump;
+                let fxData = JUMP_FX.find(f => f.id === fxId);
+                if (fxData && fxData.id !== 'none') {
+                    spawnParticles(this.mesh.position, 8, fxData.color, 'dust');
+                }
+
+                if (this.gridZ > this.maxZ) {
+                    this.maxZ = this.gridZ;
+                    addCoin();
+                }
+            }
+
+            // GHOST MOVEMENT
+            moveGhost(dx, dz) {
+                const nx = this.ghostGridX + dx;
+                const nz = this.ghostGridZ + dz;
+                
+                // Bounds check
+                if (nx < -Math.floor(MAP_WIDTH/2) || nx > Math.floor(MAP_WIDTH/2)) return;
+                if (nz < 0 || nz > MAP_LENGTH + 5) return;
+
+                this.ghostGridX = nx;
+                this.ghostGridZ = nz;
+                
+                // Ghost rotation
+                if (dx > 0) this.ghostMesh.rotation.y = Math.PI / 2;
+                else if (dx < 0) this.ghostMesh.rotation.y = -Math.PI / 2;
+                if (dz > 0) this.ghostMesh.rotation.y = 0;
+                else if (dz < 0) this.ghostMesh.rotation.y = Math.PI;
+
+                // Set new target position for smooth ghost lerp
+                this.ghostTarget.set(nx * TILE_SIZE, 10, nz * TILE_SIZE); // Float at height 10
+            }
+
+            mount(carrier) {
+                this.riding = carrier;
+                carrier.carrying = this;
+            }
+
+            dismount(dx, dz) {
+                if (!this.riding) return;
+                const nx = this.gridX + dx;
+                const nz = this.gridZ + dz;
+                
+                if (nx < -Math.floor(MAP_WIDTH/2) || nx > Math.floor(MAP_WIDTH/2)) return;
+                if (nz < 0) return;
+
+                const carrier = this.riding;
+                carrier.carrying = null;
+                this.riding = null;
+
+                if (dx > 0) this.mesh.rotation.y = Math.PI / 2;
+                else if (dx < 0) this.mesh.rotation.y = -Math.PI / 2;
+                if (dz > 0) this.mesh.rotation.y = 0;
+                else if (dz < 0) this.mesh.rotation.y = Math.PI;
+
+                this.startPos.copy(this.mesh.position);
+                this.gridX = nx;
+                this.gridZ = nz;
+                this.targetPos.set(nx * TILE_SIZE, 0, nz * TILE_SIZE);
+                this.isMoving = true;
+                this.moveProgress = 0;
+            }
+
+            spawnGhost() {
+                if (this.ghostMesh) scene.remove(this.ghostMesh);
+
+                this.ghostMesh = this.mesh.clone();
+                this.ghostMesh.position.copy(this.mesh.position);
+                this.ghostMesh.position.y += 5;
+                this.ghostMesh.scale.set(0.7, 0.7, 0.7); 
+                
+                // Initialize ghost grid tracking
+                this.ghostGridX = this.gridX;
+                this.ghostGridZ = this.gridZ;
+                this.ghostTarget.copy(this.ghostMesh.position);
+                this.ghostTarget.y = 10;
+
+                this.ghostMesh.traverse((child) => {
+                    if (child.isMesh) {
+                        child.material = new THREE.MeshBasicMaterial({
+                            color: 0xffffff,
+                            transparent: true,
+                            opacity: 0.6
+                        });
+                    }
+                });
+                
+                scene.add(this.ghostMesh);
+            }
+
+            revive() {
+                this.status = 'active';
+                this.mesh.visible = true;
+                this.mesh.scale.set(1, 1, 1);
+                this.mesh.position.y = 0;
+                document.getElementById('message-display').style.display = 'none';
+                
+                if (this.ghostMesh) {
+                    scene.remove(this.ghostMesh);
+                    this.ghostMesh = null;
+                }
+                
+                spawnParticles(this.mesh.position, 20, 0x00ff00, 'dust');
+            }
+
+            die() {
+                if (this.status === 'downed') return;
+
+                this.status = 'downed';
+                this.isMoving = false;
+                
+                const deathEffects = this.loadout.death;
+                let bodyHidden = false;
+
+                // Explode
+                if (deathEffects.includes('explode')) {
+                    bodyHidden = true;
+                    this.mesh.visible = false; 
+                    screenShake = 100; 
+                    spawnParticles(this.mesh.position, 100, this.body.material.color.getHex(), 'block'); 
+                    spawnParticles(this.mesh.position, 50, 0xe74c3c, 'fire'); // FIRE
+                    spawnParticles(this.mesh.position, 30, 0xaaaaaa, 'smoke'); // SMOKE
+                } 
+                
+                // Soul Rise (Ghost)
+                if (deathEffects.includes('ghost')) {
+                    this.spawnGhost();
+                }
+
+                // Glitch
+                if (deathEffects.includes('glitch')) {
+                    spawnParticles(this.mesh.position, 20, 0x00ff00, 'dust');
+                    if (!bodyHidden) this.mesh.scale.set(0.1, 5, 0.1);
+                }
+
+                if (!bodyHidden && !deathEffects.includes('glitch')) {
+                    this.mesh.scale.set(1.2, 0.1, 1.2);
+                }
+
+                // Eject Rider
+                if (this.carrying) {
+                    const rider = this.carrying;
+                    rider.dismount(0, 1); 
+                    if (rider.riding) rider.die();
+                    this.carrying = null;
+                }
+                
+                if (this.riding) {
+                    this.riding.carrying = null;
+                    this.riding = null;
+                }
+
+                if (players.every(p => p.status === 'downed')) {
+                    loseLife();
+                } else {
+                    document.getElementById('message-display').style.display = 'block';
+                }
+            }
+
+            drown() {
+                this.die();
+                let safeZ = this.gridZ;
+                for(let z = this.gridZ; z >= 0; z--) {
+                    if (lanes[z] && lanes[z].type === 'grass') {
+                        safeZ = z;
+                        break;
+                    }
+                }
+                this.gridZ = safeZ;
+                this.mesh.position.set(this.gridX * TILE_SIZE, 0, this.gridZ * TILE_SIZE);
+                this.targetPos.copy(this.mesh.position);
+                
+                const deathEffects = this.loadout.death;
+                if (deathEffects.includes('explode')) {
+                    this.mesh.visible = true; // Show body for revive target
+                    this.mesh.scale.set(1.2, 0.1, 1.2);
+                }
+                
+                if (this.ghostMesh) {
+                    this.ghostMesh.position.copy(this.mesh.position);
+                    this.ghostMesh.position.y += 5; 
+                    this.ghostGridX = this.gridX;
+                    this.ghostGridZ = this.gridZ;
+                    this.ghostTarget.copy(this.ghostMesh.position);
+                }
+            }
+
+            update(dt) {
+                // Ghost Animation & Movement Lerp
+                if (this.status === 'downed' && this.ghostMesh) {
+                    // Smoothly move towards grid target
+                    this.ghostMesh.position.lerp(this.ghostTarget, dt * 5);
+                    
+                    // Bobbing visual
+                    this.ghostMesh.position.y += Math.sin(Date.now() * 0.005) * 0.05;
+                }
+
+                if (this.status === 'downed') return;
+
+                if (this.loadout.jump === 'fire' && this.isMoving) {
+                    if (Math.random() < 0.3) {
+                        spawnParticles(this.mesh.position, 1, 0xe74c3c, 'fire');
+                    }
+                }
+
+                if (this.riding) {
+                    const carrier = this.riding;
+                    this.gridX = carrier.gridX;
+                    this.gridZ = carrier.gridZ;
+                    const targetX = carrier.mesh.position.x;
+                    const targetZ = carrier.mesh.position.z;
+                    const targetY = carrier.mesh.position.y + 7;
+                    this.mesh.position.x += (targetX - this.mesh.position.x) * 0.5;
+                    this.mesh.position.z += (targetZ - this.mesh.position.z) * 0.5;
+                    this.mesh.position.y += (targetY - this.mesh.position.y) * 0.5;
+                    return;
+                }
+
+                if (this.isMoving) {
+                    this.moveProgress += dt * 6;
+                    if (this.moveProgress >= 1) {
+                        this.moveProgress = 1;
+                        this.isMoving = false;
+                        this.mesh.position.copy(this.targetPos);
+                        this.checkLaneLogic();
+                    } else {
+                        this.mesh.position.lerpVectors(this.startPos, this.targetPos, this.moveProgress);
+                        const jumpHeight = 5 * Math.sin(this.moveProgress * Math.PI);
+                        this.mesh.position.y = Math.max(0, this.targetPos.y + jumpHeight); 
+                    }
+                } else {
+                    this.checkLaneLogic();
+                }
+            }
+
+            checkLaneLogic() {
+                if (this.gridZ >= lanes.length) return;
+                const lane = lanes[this.gridZ];
+                if (!lane) return;
+
+                if (lane.type === 'water') {
+                    let onLog = false;
+                    const pCenterX = this.mesh.position.x;
+                    const pWidth = 7;
+                    for (let obs of lane.obstacles) {
+                        if (obs.type !== 'log') continue;
+                        const logX = obs.mesh.position.x;
+                        const logWidth = 15;
+                        const distance = Math.abs(pCenterX - logX);
+                        const minDistance = (pWidth / 2) + (logWidth / 2);
+                        if (distance < minDistance * 0.9) {
+                            onLog = true;
+                            this.mesh.position.x += lane.speed;
+                            this.targetPos.x += lane.speed; 
+                            this.startPos.x += lane.speed; 
+                            this.gridX = Math.round(this.mesh.position.x / TILE_SIZE);
+                            break;
+                        }
+                    }
+                    if (!onLog && !this.isMoving) this.drown();
+                    const limit = (MAP_WIDTH * TILE_SIZE)/2 + 20;
+                    if (this.mesh.position.x < -limit || this.mesh.position.x > limit) this.drown();
+                }
+            }
+        }
+
+        function createCar(speed) {
+            const group = new THREE.Group();
+            const color = COLORS.car[Math.floor(Math.random() * COLORS.car.length)];
+            
+            // Chassis
+            const chassis = new THREE.Mesh(
+                new THREE.BoxGeometry(10, 4, 6),
+                new THREE.MeshLambertMaterial({ color: color })
+            );
+            chassis.position.y = 2;
+            chassis.castShadow = true;
+            chassis.receiveShadow = true;
+            group.add(chassis);
+
+            // Roof
+            const roof = new THREE.Mesh(
+                new THREE.BoxGeometry(6, 2.5, 5),
+                new THREE.MeshLambertMaterial({ color: 0xeeeeee })
+            );
+            roof.position.y = 5.25;
+            roof.castShadow = true;
+            roof.receiveShadow = true;
+            group.add(roof);
+
+            // Wheels
+            const wheelGeo = new THREE.BoxGeometry(2.5, 2.5, 1);
+            const wheelMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
+            const positions = [
+                { x: -3, z: 3 }, { x: 3, z: 3 },
+                { x: -3, z: -3 }, { x: 3, z: -3 }
+            ];
+            positions.forEach(p => {
+                const w = new THREE.Mesh(wheelGeo, wheelMat);
+                w.position.set(p.x, 1.25, p.z);
+                w.castShadow = true;
+                group.add(w);
+            });
+
+            // Lights
+            const lightGeo = new THREE.BoxGeometry(0.5, 1, 1);
+            const headMat = new THREE.MeshLambertMaterial({ color: 0xffff00 });
+            const tailMat = new THREE.MeshLambertMaterial({ color: 0xff0000 });
+
+            // Front Lights (+X if normal)
+            const hl1 = new THREE.Mesh(lightGeo, headMat); hl1.position.set(5, 3, 2); group.add(hl1);
+            const hl2 = new THREE.Mesh(lightGeo, headMat); hl2.position.set(5, 3, -2); group.add(hl2);
+
+            // Tail Lights (-X if normal)
+            const tl1 = new THREE.Mesh(lightGeo, tailMat); tl1.position.set(-5, 3, 2); group.add(tl1);
+            const tl2 = new THREE.Mesh(lightGeo, tailMat); tl2.position.set(-5, 3, -2); group.add(tl2);
+
+            return group;
+        }
+
+        function createLog() {
+            const group = new THREE.Group();
+            const width = 15;
+            
+            // Main Log
+            const main = new THREE.Mesh(
+                new THREE.BoxGeometry(width, 2, 6),
+                new THREE.MeshLambertMaterial({ color: COLORS.wood })
+            );
+            main.castShadow = true;
+            main.receiveShadow = true;
+            group.add(main);
+
+            // End Caps
+            const capGeo = new THREE.BoxGeometry(0.5, 1.6, 5.6);
+            const capMat = new THREE.MeshLambertMaterial({ color: 0xdeb887 });
+            
+            const c1 = new THREE.Mesh(capGeo, capMat); c1.position.x = -width/2 - 0.25; group.add(c1);
+            const c2 = new THREE.Mesh(capGeo, capMat); c2.position.x = width/2 + 0.25; group.add(c2);
+
+            return group;
+        }
+
+        // --- GAME FUNCTIONS ---
+
+        function createLane(zIndex, type) {
+            const laneGroup = new THREE.Group();
+            const geo = new THREE.BoxGeometry(MAP_WIDTH * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            let color = COLORS.grass;
+            if (type === 'road') color = COLORS.road;
+            if (type === 'water') color = COLORS.water;
+            let yOffset = -TILE_SIZE/2;
+            if (type === 'water') yOffset = -TILE_SIZE/2 - 2; 
+
+            const mat = new THREE.MeshLambertMaterial({ color: color });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(0, yOffset, zIndex * TILE_SIZE);
+            mesh.receiveShadow = true;
+            laneGroup.add(mesh);
+            scene.add(laneGroup);
+
+            if (type === 'grass' && Math.random() < 0.2 && zIndex > 2) {
+                const treeCount = Math.floor(Math.random() * 4);
+                for(let i=0; i<treeCount; i++) {
+                    const treeX = (Math.floor(Math.random() * MAP_WIDTH) - Math.floor(MAP_WIDTH/2)) * TILE_SIZE;
+                    const trunk = new THREE.Mesh(new THREE.BoxGeometry(3, 8, 3), new THREE.MeshLambertMaterial({color: COLORS.wood}));
+                    trunk.position.set(treeX, 4, zIndex * TILE_SIZE);
+                    const leaves = new THREE.Mesh(new THREE.BoxGeometry(8, 8, 8), new THREE.MeshLambertMaterial({color: COLORS.grassLight}));
+                    leaves.position.set(treeX, 10, zIndex * TILE_SIZE);
+                    laneGroup.add(trunk);
+                    laneGroup.add(leaves);
+                }
+            }
+
+            let speed = 0;
+            if (type === 'road' || type === 'water') {
+                const baseSpeed = 0.2;
+                const distFactor = zIndex * 0.005; 
+                const levelFactor = level * 0.1;   
+                speed = (baseSpeed + distFactor + levelFactor) * (Math.random() < 0.5 ? 1 : -1);
+            }
+
+            return {
+                z: zIndex,
+                type: type,
+                mesh: laneGroup,
+                obstacles: [],
+                speed: speed,
+                timer: Math.random() * 100 
+            };
+        }
+
+        function startLevel() {
+            try {
+                lanes.forEach(l => {
+                    scene.remove(l.mesh);
+                    l.obstacles.forEach(o => scene.remove(o.mesh));
+                });
+                players.forEach(p => {
+                    scene.remove(p.mesh);
+                    if(p.ghostMesh) scene.remove(p.ghostMesh);
+                });
+                particles.forEach(p => scene.remove(p.mesh));
+                
+                lanes = [];
+                players = [];
+                particles = [];
+
+                for (let i = 0; i < MAP_LENGTH; i++) {
+                    let type = 'grass';
+                    if (i > 3 && i < MAP_LENGTH - 3) {
+                        const r = Math.random();
+                        if (r < 0.45) type = 'road';
+                        else if (r < 0.75) type = 'water';
+                    }
+                    if (type === 'water' && i > 0 && lanes[i-1].type === 'water' && lanes[i-2] && lanes[i-2].type === 'water') {
+                        type = 'grass';
+                    }
+                    lanes.push(createLane(i, type));
+                }
+
+                const finishGeo = new THREE.BoxGeometry(MAP_WIDTH * TILE_SIZE, 1, TILE_SIZE * 3);
+                const finishMat = new THREE.MeshLambertMaterial({ color: 0xFFD700 });
+                const finishLine = new THREE.Mesh(finishGeo, finishMat);
+                finishLine.position.set(0, 0.1, MAP_LENGTH * TILE_SIZE + TILE_SIZE);
+                scene.add(finishLine);
+                lanes.push({mesh: finishLine, obstacles: [], speed: 0, z: MAP_LENGTH, type: 'finish'});
+
+                players.push(new Player(1, playerLoadout.p1, -5, 0));
+                players.push(new Player(2, playerLoadout.p2, 5, 0));
+
+                document.getElementById('level-display').innerText = `Level: ${level}`;
+                document.getElementById('lives-display').innerText = `Lives: ${lives}`;
+                document.getElementById('message-display').style.display = 'none';
+                document.getElementById('game-over-screen').style.display = 'none';
+                
+                gameActive = true;
+            } catch (err) {
+                console.error("StartLevel failed:", err);
+            }
+        }
+
+        function spawnObstacle(lane) {
+            const isRoad = lane.type === 'road';
+            let mesh;
+            
+            if (isRoad) {
+                mesh = createCar(lane.speed);
+            } else {
+                mesh = createLog();
+            }
+
+            const limit = (MAP_WIDTH * TILE_SIZE)/2 + 25;
+            const xPos = lane.speed > 0 ? -limit : limit;
+            
+            // Adjust Y for new models
+            // Car chassis at y=2, wheels at y=1.25. If group at 0, it sits on ground.
+            // Log main at 0 (height 2). Center 0 means range -1 to 1. 
+            // Water surface is at -2.5 (yOffset -2 + tile height 1/2? No, lane yOffset is -7).
+            // Let's stick to previous logical Y for logs (-1).
+            
+            mesh.position.set(xPos, isRoad ? 0 : -1, lane.z * TILE_SIZE);
+            
+            if (isRoad && lane.speed < 0) {
+                mesh.rotation.y = Math.PI; // Face Left
+            }
+
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            
+            scene.add(mesh);
+            lane.obstacles.push({ mesh: mesh, type: isRoad ? 'car' : 'log' });
+        }
+
+        function updateLanes() {
+            const limit = (MAP_WIDTH * TILE_SIZE)/2 + 30;
+            lanes.forEach(lane => {
+                if (lane.speed === 0) return;
+                lane.timer++;
+                let spawnChance = 0.015;
+                if (Math.abs(lane.speed) > 0.4) spawnChance = 0.025;
+                if (Math.random() < spawnChance && lane.obstacles.length < 6) {
+                    let clear = true;
+                    const spawnX = lane.speed > 0 ? -limit : limit;
+                    for(let obs of lane.obstacles) {
+                        if (Math.abs(obs.mesh.position.x - spawnX) < 35) clear = false;
+                    }
+                    if (clear) spawnObstacle(lane);
+                }
+                for (let i = lane.obstacles.length - 1; i >= 0; i--) {
+                    const obs = lane.obstacles[i];
+                    obs.mesh.position.x += lane.speed;
+                    if (obs.mesh.position.x < -limit - 10 || obs.mesh.position.x > limit + 10) {
+                        scene.remove(obs.mesh);
+                        lane.obstacles.splice(i, 1);
+                        continue;
+                    }
+                    if (lane.type === 'road') {
+                        const obsBox = new THREE.Box3().setFromObject(obs.mesh);
+                        obsBox.expandByScalar(-1);
+                        players.forEach(p => {
+                            if (p.status === 'active') {
+                                const pBox = new THREE.Box3().setFromObject(p.body);
+                                pBox.expandByScalar(-1.5);
+                                if (pBox.intersectsBox(obsBox)) p.die();
+                            }
+                        });
+                    }
+                }
+            });
+        }
+
+        function checkWin() {
+            if (!gameActive) return;
+            // WIN CONDITION: At least one player finishes and is alive
+            const finisher = players.find(p => p.gridZ >= MAP_LENGTH && p.status === 'active');
+            
+            if (finisher) {
+                gameActive = false;
+                setTimeout(() => {
+                    level++;
+                    startLevel();
+                }, 1000);
+            }
+        }
+
+        // --- ECONOMY & SHOP ---
+
+        function addCoin() {
+            coins += Math.ceil(level * 0.5); 
+            document.getElementById('coin-display').innerText = `Coins: ${coins}`;
+            saveData();
+        }
+
+        function saveData() {
+            try {
+                const data = { 
+                    coins: coins, 
+                    loadout: playerLoadout 
+                };
+                localStorage.setItem('crossy_coop_data', JSON.stringify(data));
+            } catch (e) { }
+        }
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem('crossy_coop_data');
+                if (raw) {
+                    const data = JSON.parse(raw);
+                    coins = data.coins || 0;
+                    if (data.loadout) {
+                        playerLoadout = data.loadout;
+                        if (typeof playerLoadout.p1.death === 'string') playerLoadout.p1.death = [playerLoadout.p1.death];
+                        if (typeof playerLoadout.p2.death === 'string') playerLoadout.p2.death = [playerLoadout.p2.death];
+                        if(!playerLoadout.unlocked.skins) playerLoadout.unlocked.skins = ['default'];
+                        if(!playerLoadout.unlocked.jump) playerLoadout.unlocked.jump = ['none'];
+                        if(!playerLoadout.unlocked.death) playerLoadout.unlocked.death = ['flat'];
+                    }
+                    document.getElementById('coin-display').innerText = `Coins: ${coins}`;
+                }
+            } catch (e) { }
+        }
+
+        function switchTab(playerId, tabName) {
+            if (playerId === 1) currentTab.p1 = tabName;
+            else currentTab.p2 = tabName;
+            const tabs = document.getElementById(playerId === 1 ? 'p1-tabs' : 'p2-tabs').children;
+            for (let t of tabs) t.classList.remove('active');
+            let idx = 0;
+            if (tabName === 'jump') idx = 1;
+            if (tabName === 'death') idx = 2;
+            tabs[idx].classList.add('active');
+            updateShopUI(playerId);
+        }
+
+        function updateShopUI(playerId) {
+            const containerId = playerId === 1 ? 'p1-shop-list' : 'p2-shop-list';
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            const tab = playerId === 1 ? currentTab.p1 : currentTab.p2;
+            let items = [];
+            let currentEquipped = null;
+            let unlockedList = [];
+
+            if (tab === 'skins') {
+                items = SKINS;
+                currentEquipped = playerId === 1 ? playerLoadout.p1.skin : playerLoadout.p2.skin;
+                unlockedList = playerLoadout.unlocked.skins;
+            } else if (tab === 'jump') {
+                items = JUMP_FX;
+                currentEquipped = playerId === 1 ? playerLoadout.p1.jump : playerLoadout.p2.jump;
+                unlockedList = playerLoadout.unlocked.jump;
+            } else if (tab === 'death') {
+                items = DEATH_FX;
+                currentEquipped = playerId === 1 ? playerLoadout.p1.death : playerLoadout.p2.death;
+                unlockedList = playerLoadout.unlocked.death;
+            }
+
+            items.forEach(item => {
+                const btn = document.createElement('div');
+                btn.className = 'item-btn';
+                const isUnlocked = unlockedList.includes(item.id);
+                
+                let isSelected = false;
+                if (tab === 'death') {
+                    isSelected = currentEquipped.includes(item.id);
+                } else {
+                    isSelected = currentEquipped === item.id;
+                }
+
+                let nameSpan = document.createElement('span');
+                nameSpan.innerText = item.name;
+                btn.appendChild(nameSpan);
+
+                let priceSpan = document.createElement('span');
+                if (isSelected) {
+                    priceSpan.innerText = 'EQUIPPED';
+                    btn.classList.add('selected');
+                } else if (isUnlocked) {
+                    priceSpan.innerText = 'OWNED';
+                } else {
+                    priceSpan.innerText = item.price + 'c';
+                    if (coins < item.price) btn.classList.add('locked');
+                }
+                btn.appendChild(priceSpan);
+
+                btn.onclick = () => {
+                    if (isUnlocked) {
+                        if (playerId === 1) {
+                            if (tab === 'skins') playerLoadout.p1.skin = item.id;
+                            if (tab === 'jump') playerLoadout.p1.jump = item.id;
+                            if (tab === 'death') {
+                                const list = playerLoadout.p1.death;
+                                const idx = list.indexOf(item.id);
+                                if (idx > -1) list.splice(idx, 1);
+                                else list.push(item.id);
+                            }
+                        } else {
+                            if (tab === 'skins') playerLoadout.p2.skin = item.id;
+                            if (tab === 'jump') playerLoadout.p2.jump = item.id;
+                            if (tab === 'death') {
+                                const list = playerLoadout.p2.death;
+                                const idx = list.indexOf(item.id);
+                                if (idx > -1) list.splice(idx, 1);
+                                else list.push(item.id);
+                            }
+                        }
+                        updateShopUI(playerId);
+                        saveData();
+                    } else if (coins >= item.price) {
+                        coins -= item.price;
+                        if (tab === 'skins') playerLoadout.unlocked.skins.push(item.id);
+                        if (tab === 'jump') playerLoadout.unlocked.jump.push(item.id);
+                        if (tab === 'death') playerLoadout.unlocked.death.push(item.id);
+                        document.getElementById('coin-display').innerText = `Coins: ${coins}`;
+                        if (tab !== 'death') {
+                            if (playerId === 1) {
+                                if (tab === 'skins') playerLoadout.p1.skin = item.id;
+                                if (tab === 'jump') playerLoadout.p1.jump = item.id;
+                            } else {
+                                if (tab === 'skins') playerLoadout.p2.skin = item.id;
+                                if (tab === 'jump') playerLoadout.p2.jump = item.id;
+                            }
+                        } else {
+                            if (playerId === 1) playerLoadout.p1.death.push(item.id);
+                            else playerLoadout.p2.death.push(item.id);
+                        }
+                        updateShopUI(playerId);
+                        saveData();
+                    }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function loseLife() {
+            gameActive = false;
+            lives--;
+            document.getElementById('lives-display').innerText = `Lives: ${lives}`;
+            if (lives > 0) {
+                setTimeout(startLevel, 2000);
+            } else {
+                updateShopUI(1);
+                updateShopUI(2);
+                document.getElementById('game-over-screen').style.display = 'flex';
+                document.getElementById('final-score').innerText = `Reached Lvl ${level} | Coins Earned`;
+            }
+        }
+
+        function resetGame() {
+            level = 1;
+            lives = 3;
+            startLevel();
+        }
+
+        function onKeyDown(e) {
+            if (e.key === '9') {
+                coins += 500;
+                document.getElementById('coin-display').innerText = `Coins: ${coins}`;
+                saveData();
+                return;
+            }
+
+            if (e.key === "Escape") {
+                if (!gameActive && document.getElementById('game-over-screen').style.display === 'flex') {
+                    resetGame();
+                }
+                return;
+            }
+
+            if (!gameActive) return;
+            const p1 = players[0];
+            const p2 = players[1];
+
+            switch(e.key.toLowerCase()) {
+                case 'w': p1.move(0, 1); break;  
+                case 's': p1.move(0, -1); break; 
+                case 'a': p1.move(1, 0); break; 
+                case 'd': p1.move(-1, 0); break;  
+
+                case 'arrowup': p2.move(0, 1); break;
+                case 'arrowdown': p2.move(0, -1); break;
+                case 'arrowleft': p2.move(1, 0); break; 
+                case 'arrowright': p2.move(-1, 0); break; 
+            }
+        }
+
+        function animate(time) {
+            requestAnimationFrame(animate);
+            const dt = (time - lastTime) / 1000;
+            lastTime = time;
+
+            try {
+                if (gameActive) {
+                    updateLanes();
+                    players.forEach(p => p.update(dt));
+                    
+                    for(let i = particles.length - 1; i >= 0; i--) {
+                        particles[i].update(dt);
+                        if(particles[i].life <= 0) {
+                            scene.remove(particles[i].mesh);
+                            particles.splice(i, 1);
+                        }
+                    }
+
+                    checkWin();
+
+                    let minX = Infinity, maxX = -Infinity;
+                    let minZ = Infinity, maxZ = -Infinity;
+                    let activeCount = 0;
+
+                    players.forEach(p => {
+                        const pos = p.mesh.position;
+                        minX = Math.min(minX, pos.x);
+                        maxX = Math.max(maxX, pos.x);
+                        minZ = Math.min(minZ, pos.z);
+                        maxZ = Math.max(maxZ, pos.z);
+                        activeCount++;
+                    });
+
+                    if (activeCount > 0) {
+                        const centerX = (minX + maxX) / 2;
+                        const centerZ = (minZ + maxZ) / 2;
+                        const spreadX = maxX - minX;
+                        const spreadZ = maxZ - minZ;
+                        const maxSpread = Math.max(spreadX, spreadZ);
+                        const zoomOffset = Math.max(0, (maxSpread - 10) * 1.2);
+
+                        cameraTarget.x += (centerX - cameraTarget.x) * 0.1;
+                        cameraTarget.z += (centerZ - cameraTarget.z) * 0.1;
+                        
+                        const targetHeight = 35 + zoomOffset; 
+                        const targetDist = 40 + zoomOffset;  
+
+                        camera.position.y += (targetHeight - camera.position.y) * 0.1;
+                        camera.position.x = cameraTarget.x;
+                        const targetCamZ = cameraTarget.z - targetDist;
+                        camera.position.z += (targetCamZ - camera.position.z) * 0.1;
+                        
+                        screenShake *= 0.9; 
+                        if (screenShake < 0.1) screenShake = 0;
+                        const shakeX = (Math.random() - 0.5) * screenShake;
+                        const shakeY = (Math.random() - 0.5) * screenShake;
+                        const shakeZ = (Math.random() - 0.5) * screenShake;
+
+                        camera.position.x += shakeX;
+                        camera.position.y += shakeY;
+                        camera.position.z += shakeZ;
+
+                        camera.lookAt(cameraTarget.x, 0, cameraTarget.z + 15);
+                    } else {
+                        camera.lookAt(0, 0, 15);
+                    }
+                }
+                renderer.render(scene, camera);
+            } catch (err) {
+                console.error("Animate Error", err);
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
